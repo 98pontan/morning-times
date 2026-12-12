@@ -11,7 +11,7 @@ This repository is the **backend** (FastAPI). A frontend will use the REST API u
 | Job | Default schedule | What it does |
 |---|---|---|
 | Ingest | every 15 min | Fetches all enabled RSS sources, stores new articles, tags them with watched items (keyword match) |
-| Alerts | every 30 min | Stock moves above a threshold and upcoming quarterly reports (Yahoo Finance); SMHI warnings for the chosen areas and levels; the AI rates new articles about watched items, and those rated ≥ 7/10 are emailed |
+| Alerts | every 30 min | Stock moves above a threshold and upcoming quarterly reports (Yahoo Finance); SMHI warnings for the chosen areas and levels; the AI rates new articles (about watched items: how much they matter; others: general news value, which picks each section's lead story), and watched ones rated ≥ 7/10 are emailed |
 | Brief | 06:30 Europe/Stockholm | The AI writes the brief from the last 24 h per section, plus today's forecast and active warnings; stored in the database and emailed as HTML |
 
 The AI provider is set with `ai.provider`:

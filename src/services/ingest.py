@@ -78,6 +78,7 @@ class IngestService:
             article = Article(
                 section_id=section.id, source_id=source.id, url=item.url, title=item.title,
                 summary=item.summary, published_at=item.published_at,
+                image_url=item.image_url,
             )
             article.watch_items = plugin.match(article, section.watch_items)
             session.add(article)

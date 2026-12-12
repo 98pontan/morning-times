@@ -114,7 +114,12 @@ class Article(Base):
     summary: Mapped[str] = mapped_column(Text, default="")
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # 1-10, set by the summarizer for articles about watched items.
+    # Picture from the feed, replaced by the page's (larger) og:image once the article is a lead story.
+    image_url: Mapped[str | None] = mapped_column(String(1024))
+    # When the article page was read for its picture (only lead stories; at most once).
+    page_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 1-10, set by the summarizer: for articles about watched items, how much they matter to someone
+    # following them; for other articles, their general news value.
     importance: Mapped[int | None] = mapped_column(Integer)
     importance_reason: Mapped[str | None] = mapped_column(Text)
     rated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

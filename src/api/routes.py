@@ -25,6 +25,7 @@ from src.sections import PLUGINS, WeatherSection, get_plugin
 from src.sections.base import SectionView
 from src.sections.regions import REGIONS, REGIONS_BY_SLUG, Region
 from src.services.ingest import rematch_section
+from src.services.lead import ensure_image, pick_lead
 from src.sections.weather import DEFAULT_ALERT_LEVELS, WARNING_AREAS, WARNING_AREAS_BY_ID
 from src.services.market import RANGES
 from src.services.users import user_for
@@ -448,6 +449,37 @@ def delete_watch_item(item_id: int, session: Session = Depends(get_session), v: 
 
 # ---- articles ---------------------------------------------------------------------------
 
+def _articles_query(v: Viewer, section: str | None, source_id: int | None, watched_only: bool, hours: int):
+    query = (
+        select(Article).join(Section).outerjoin(Source, Article.source_id == Source.id)
+        # Articles from a disabled source (e.g. an un-picked region) are hidden.
+        .where(Section.enabled, or_(Source.id.is_(None), Source.enabled))
+        .where(Article.published_at >= utcnow() - timedelta(hours=hours))
+        .options(selectinload(Article.watch_items), selectinload(Article.source))
+        .order_by(Article.published_at.desc())
+    )
+    if section:
+        query = query.where(Section.slug == section)
+    if source_id is not None:
+        query = query.where(Article.source_id == source_id)
+    if watched_only:
+        query = query.where(Article.watch_items.any(_owner_filter(v)))
+    return query
+
+
+def _owner_filter(v: Viewer):
+    return WatchItem.owner_id.is_(None) if v.owner_id is None else WatchItem.owner_id == v.owner_id
+
+
+def _article_out(a: Article, v: Viewer) -> s.ArticleOut:
+    return s.ArticleOut(
+        id=a.id, section_id=a.section_id, source_id=a.source_id, url=a.url, title=a.title, summary=a.summary,
+        source=a.source.name if a.source else None, published_at=a.published_at, image_url=a.image_url,
+        importance=a.importance, importance_reason=a.importance_reason,
+        watched=[w.name for w in a.watch_items if v.owns(w)],
+    )
+
+
 @api.get("/articles", response_model=list[s.ArticleOut])
 def list_articles(
     section: str | None = Query(None, description="Section slug"),
@@ -458,30 +490,40 @@ def list_articles(
     session: Session = Depends(get_session),
     v: Viewer = Depends(viewer),
 ):
-    owner = WatchItem.owner_id.is_(None) if v.owner_id is None else WatchItem.owner_id == v.owner_id
-    query = (
-        select(Article).join(Section).outerjoin(Source, Article.source_id == Source.id)
-        # Articles from a disabled source (e.g. an un-picked region) are hidden.
-        .where(Section.enabled, or_(Source.id.is_(None), Source.enabled))
-        .where(Article.published_at >= utcnow() - timedelta(hours=hours))
-        .options(selectinload(Article.watch_items), selectinload(Article.source))
-        .order_by(Article.published_at.desc()).limit(limit)
+    query = _articles_query(v, section, source_id, watched_only, hours).limit(limit)
+    return [_article_out(a, v) for a in session.scalars(query).all()]
+
+
+LEAD_CANDIDATES = 300   # newest articles in the section considered for the lead
+LEAD_POOL = 1500        # newest articles in all sections, to see which stories many sources run
+
+
+@api.get("/lead", response_model=s.LeadOut | None)
+def lead_story(
+    section: str = Query(..., description="Section slug"),
+    source_id: int | None = Query(None),
+    watched_only: bool = False,
+    hours: int = Query(24, ge=1, le=24 * 30),
+    session: Session = Depends(get_session),
+    v: Viewer = Depends(viewer),
+):
+    """The biggest story in the section for the same filters as /articles, with a picture when there is one.
+
+    null when the section has no articles in the window.
+    """
+    candidates = session.scalars(
+        _articles_query(v, section, source_id, watched_only, hours).limit(LEAD_CANDIDATES)).all()
+    if not candidates:
+        return None
+    pool = session.scalars(_articles_query(v, None, None, False, hours).limit(LEAD_POOL)).all()
+    watched_ids = {a.id for a in candidates if any(v.owns(w) for w in a.watch_items)}
+    lead = pick_lead(candidates, pool, watched_ids)
+    ensure_image(lead.article)
+    return s.LeadOut(
+        article=_article_out(lead.article, v),
+        related=[s.RelatedArticleOut(title=a.title, url=a.url, source=a.source.name if a.source else None,
+                                     published_at=a.published_at) for a in lead.related[:4]],
     )
-    if section:
-        query = query.where(Section.slug == section)
-    if source_id is not None:
-        query = query.where(Article.source_id == source_id)
-    if watched_only:
-        query = query.where(Article.watch_items.any(owner))
-    return [
-        s.ArticleOut(
-            id=a.id, section_id=a.section_id, source_id=a.source_id, url=a.url, title=a.title, summary=a.summary,
-            source=a.source.name if a.source else None, published_at=a.published_at,
-            importance=a.importance, importance_reason=a.importance_reason,
-            watched=[w.name for w in a.watch_items if v.owns(w)],
-        )
-        for a in session.scalars(query).all()
-    ]
 
 
 # ---- briefs & alerts ---------------------------------------------------------------------

@@ -22,6 +22,7 @@ class FetchedArticle:
     title: str
     summary: str
     published_at: datetime
+    image_url: str | None = None
 
 
 class Fetcher(ABC):
@@ -60,8 +61,27 @@ class RssFetcher(Fetcher):
                 if parsed else datetime.now(timezone.utc)
             )
             summary = clean_text(entry.get("summary", ""))[:2000]
-            articles.append(FetchedArticle(link, title[:512], summary, published))
+            articles.append(FetchedArticle(link, title[:512], summary, published, entry_image(entry)))
         return articles
+
+
+_IMG_SRC = re.compile(r"""<img[^>]+src=["']([^"']+)["']""", re.IGNORECASE)
+
+
+def entry_image(entry) -> str | None:
+    """The feed's picture for an entry: media:content/thumbnail, an image enclosure, or an <img> in the text."""
+    candidates = [m.get("url") for m in entry.get("media_content", []) if m.get("medium", "image") == "image"
+                  and not str(m.get("type", "image/")).startswith(("video", "audio"))]
+    candidates += [m.get("url") for m in entry.get("media_thumbnail", [])]
+    candidates += [e.get("href") for e in entry.get("enclosures", []) if str(e.get("type", "")).startswith("image/")]
+    for html_text in [entry.get("summary", ""), *(c.get("value", "") for c in entry.get("content", []))]:
+        if match := _IMG_SRC.search(html_text or ""):
+            candidates.append(html.unescape(match.group(1)))
+    return next((u[:1024] for u in candidates if is_web_url(u)), None)
+
+
+def is_web_url(url: str | None) -> bool:
+    return bool(url) and url.startswith(("https://", "http://"))
 
 
 def clean_text(value: str) -> str:

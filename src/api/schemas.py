@@ -329,9 +329,25 @@ class ArticleOut(ORM):
     summary: str
     source: str | None = None
     published_at: datetime
+    # A picture from the feed or the article page; null when none is known.
+    image_url: str | None = None
     importance: int | None
     importance_reason: str | None
     watched: list[str] = Field(default_factory=list)
+
+
+class RelatedArticleOut(BaseModel):
+    title: str
+    url: str
+    source: str | None = None
+    published_at: datetime
+
+
+class LeadOut(BaseModel):
+    """The lead story at the top of a section, and the same story from other sources."""
+
+    article: ArticleOut
+    related: list[RelatedArticleOut] = Field(default_factory=list)
 
 
 class BriefOut(ORM):

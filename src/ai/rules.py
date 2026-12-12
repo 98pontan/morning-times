@@ -30,7 +30,8 @@ class RuleSummarizer(Summarizer):
             ratings.append(ArticleRating(
                 article_id=a.id,
                 importance=6 if strong else 4,
-                reason=f"Mentions {', '.join(a.watched)}" + (f" and '{strong.group(0)}'" if strong else ""),
+                reason=(f"Mentions {', '.join(a.watched)}" if a.watched else "General news")
+                + (f" and '{strong.group(0)}'" if strong else ""),
             ))
         return ratings
 

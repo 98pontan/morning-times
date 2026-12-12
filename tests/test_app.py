@@ -32,7 +32,8 @@ def test_article_alerts_rated_once_and_emailed(env):
     client.post("/api/jobs/ingest")
     services.alerts._market_alerts = lambda: 0  # no network in tests
     first = client.post("/api/jobs/alerts").json()
-    assert first == {"created": 1, "rated": 2, "sent": 1}
+    # Every article is rated (the unwatched ones compete for the lead story), but only watched ones alert.
+    assert first == {"created": 1, "rated": 6, "sent": 1}
     subject, text, html = services.notifier.sent[-1]
     assert "Volvo" in subject and "https://example.com/volvo" in html
     assert client.post("/api/jobs/alerts").json() == {"created": 0, "rated": 0, "sent": 0}

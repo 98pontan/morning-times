@@ -85,13 +85,16 @@ class AlertService:
     def _article_alerts(self) -> tuple[int, int]:
         cutoff = utcnow() - RATE_WINDOW
         with self.db.session() as session:
-            articles = session.scalars(
-                select(Article)
-                .where(Article.rated_at.is_(None), Article.published_at >= cutoff,
-                       Article.watch_items.any() if self.default_alerts
+            # Every article gets rated: those about a watch decide alerts, the rest compete for each
+            # section's lead story. Watched ones go first so alerts are not delayed by a backlog.
+            watched = (Article.watch_items.any() if self.default_alerts
                        else Article.watch_items.any(WatchItem.owner_id.is_not(None)))
-                .options(selectinload(Article.watch_items), selectinload(Article.source))
-                .order_by(Article.published_at.desc())
+            articles = session.scalars(
+                select(Article).join(Section)
+                .where(Article.rated_at.is_(None), Article.published_at >= cutoff, Section.enabled)
+                .options(selectinload(Article.watch_items), selectinload(Article.source),
+                         selectinload(Article.section))
+                .order_by(watched.desc(), Article.published_at.desc())
                 .limit(RATE_BATCH)
             ).all()
             if not articles:
@@ -100,7 +103,9 @@ class AlertService:
                 ArticleInput(
                     id=a.id, title=a.title, summary=a.summary[:600],
                     source=a.source.name if a.source else "", published=a.published_at.isoformat(),
-                    watched=sorted({get_plugin(w.section.kind).describe_item(w) for w in a.watch_items}),
+                    watched=sorted({get_plugin(w.section.kind).describe_item(w) for w in a.watch_items
+                                    if self._alerting(w)}),
+                    section=a.section.name,
                 )
                 for a in articles
             ]
