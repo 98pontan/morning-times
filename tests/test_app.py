@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from src import __version__
 from src.db.models import Section, WatchItem
 from src.sections import EconomySection
 from src.sections.market import MarketData, Quote
@@ -84,7 +85,7 @@ def test_config_hides_secrets(env, monkeypatch):
     monkeypatch.setenv("EMAIL_PASSWORD", "hunter2")
     body = client.get("/api/config").text
     assert "hunter2" not in body and '"password_available":true' in body
-    assert client.get("/healthz").json() == {"status": "ok", "version": "0.1.0"}
+    assert client.get("/healthz").json() == {"status": "ok", "version": __version__}
 
 
 class FakeMarket(MarketData):

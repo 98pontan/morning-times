@@ -1,5 +1,6 @@
 """Login with Keycloak tokens: read-only for visitors, personal watches for users."""
 
+from src import __version__
 from tests.conftest import ISSUER
 
 
@@ -11,7 +12,7 @@ def test_auth_config_is_public(auth_env):
     client, _, _ = auth_env
     cfg = client.get("/api/auth").json()
     assert cfg == {"enabled": True, "issuer": ISSUER, "client_id": "morning-times", "required_group": "newspaper",
-                   "version": "0.1.0"}
+                   "version": __version__}
 
 
 def test_visitors_can_read_but_not_change(auth_env):

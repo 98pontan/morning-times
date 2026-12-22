@@ -1,8 +1,12 @@
 FROM python:3.13-slim
 
+# Set by CI from the git tag (vX.Y.Z -> X.Y.Z) or commit (sha-xxxxxxx); shown in /healthz and the UI footer
+ARG MORNING_TIMES_VERSION=0.0.0-dev
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    CONFIG_PATH=/app/config.yaml
+    CONFIG_PATH=/app/config.yaml \
+    MORNING_TIMES_VERSION=${MORNING_TIMES_VERSION}
 
 WORKDIR /app
 COPY requirements.txt .
