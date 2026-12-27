@@ -36,8 +36,10 @@ class GeminiSummarizer(Summarizer):
     def __init__(self, settings: AISettings, client=None):
         if client is None:
             from google import genai
+            from google.genai import types
 
-            client = genai.Client()  # reads GEMINI_API_KEY (or GOOGLE_API_KEY)
+            # reads GEMINI_API_KEY (or GOOGLE_API_KEY). The SDK waits forever by default; timeout is in ms.
+            client = genai.Client(http_options=types.HttpOptions(timeout=settings.request_timeout_seconds * 1000))
         self.settings = settings
         self.client = client
 

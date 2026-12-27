@@ -38,7 +38,7 @@ If the chosen provider has no key, or a request fails (quota, network), the app 
 |---|---|
 | `DATABASE_URL` | e.g. `postgresql+psycopg://user:pass@host:5432/morning_times` (default: local SQLite) |
 | `GEMINI_API_KEY` | Gemini API key (Google AI Studio) when `ai.provider: gemini` |
-| `ANTHROPIC_API_KEY` | Claude API key when `ai.provider: claude` |
+| `ANTHROPIC_API_KEY` | Claude API key when `ai.provider: claude` or `claude` is in `ai.fallbacks` (default: after Gemini) |
 | `OPENROUTER_API_KEY`, `MISTRAL_API_KEY` | optional AI fallbacks, tried in `ai.fallbacks` order |
 | `EMAIL_PASSWORD` | Gmail app password for `email.sender` |
 

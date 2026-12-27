@@ -75,6 +75,9 @@ class AISettings(BaseModel):
     })
     # e.g. http://ollama.ollama.svc:11434/v1 for a local Ollama; empty = not used.
     ollama_url: str = ""
+    # Max seconds to wait for one AI request. Without a limit a hung Gemini call blocked the brief
+    # job for a day, so the next morning's brief was skipped ("maximum number of running instances").
+    request_timeout_seconds: int = 180
     brief_effort: str = "medium"
     rating_effort: str = "low"
     # Articles about watched stocks/teams/regions rated at or above this (1-10) trigger an alert email.

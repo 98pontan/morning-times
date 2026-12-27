@@ -47,7 +47,7 @@ class OpenAICompatibleSummarizer(Summarizer):
         self.base_url = (settings.ollama_url if provider == "ollama" else url).rstrip("/")
         key = os.environ.get(key_env, "") if key_env else ""
         headers = {"Authorization": f"Bearer {key}"} if key else {}
-        self.client = client or httpx.Client(headers=headers, timeout=120)
+        self.client = client or httpx.Client(headers=headers, timeout=settings.request_timeout_seconds)
 
     def rate(self, articles: list[ArticleInput]) -> list[ArticleRating]:
         if not articles:

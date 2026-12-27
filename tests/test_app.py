@@ -151,6 +151,13 @@ def test_claude_summarizer_request_shape():
     assert req["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert "<articles>" in req["messages"][0]["content"]
 
+    # Haiku has no server-side refusal fallbacks: the parameter must not be sent.
+    calls.clear()
+    ClaudeSummarizer(AISettings(claude_model="claude-haiku-5-5"), client=client).rate(
+        [ArticleInput(1, "t", "", "DN", "2026-11-09", ["Volvo"])])
+    assert calls[0]["model"] == "claude-haiku-5-5"
+    assert "fallbacks" not in calls[0] and "betas" not in calls[0]
+
 
 def _fake_gemini(output_text, status="completed", fail=None):
     from types import SimpleNamespace
@@ -199,6 +206,17 @@ def test_gemini_failures_become_summarizer_errors():
                       _fake_gemini("not json")]:
         with pytest.raises(SummarizerError):
             GeminiSummarizer(AISettings(), client=client).rate(article)
+
+
+def test_ai_clients_have_a_request_timeout(monkeypatch):
+    """A hung AI request must not block the brief job (Gemini's SDK waits forever by default)."""
+    from src.ai import GeminiSummarizer, OpenAICompatibleSummarizer
+    from src.settings import AISettings
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    settings = AISettings(request_timeout_seconds=42)
+    gemini = GeminiSummarizer(settings)
+    assert gemini.client._api_client._http_options.timeout == 42_000
+    assert OpenAICompatibleSummarizer("mistral", settings).client.timeout.read == 42
 
 
 def test_provider_selection(monkeypatch):
