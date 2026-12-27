@@ -554,9 +554,19 @@ def get_brief_html(day: date, session: Session = Depends(get_session)):
     return get_brief(day, session).html
 
 
-@api.post("/briefs/generate", response_model=s.BriefOut)
+@api.post("/briefs/generate", response_model=s.BriefJobOut, status_code=202)
 def generate_brief(send: bool = False, svc=Depends(services), _: Viewer = Depends(editor)):
-    return svc.brief.generate(send=send)
+    """Start writing today's brief in the background; poll /briefs/generate/status until it is done.
+
+    Writing it can take minutes (AI providers, fallbacks), longer than proxies wait for an answer.
+    """
+    started = svc.brief.start(send=send)
+    return {**svc.brief.status, "started": started}
+
+
+@api.get("/briefs/generate/status", response_model=s.BriefJobOut)
+def brief_job_status(svc=Depends(services)):
+    return {**svc.brief.status, "started": False}
 
 
 @api.get("/alerts", response_model=list[s.AlertOut])

@@ -358,6 +358,16 @@ class BriefOut(ORM):
     data: dict
 
 
+class BriefJobOut(BaseModel):
+    """Progress of writing the brief. started: this request started a new run."""
+    started: bool
+    running: bool
+    started_at: datetime | None
+    finished_at: datetime | None
+    date: date | None
+    error: str | None
+
+
 class AlertOut(ORM):
     id: int
     kind: str

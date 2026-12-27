@@ -53,6 +53,37 @@ def test_brief_generated_stored_and_sent(env):
     assert services.notifier.sent[-1][0] == "Godmorgon"
 
 
+def test_brief_generated_in_background(env):
+    """The API starts the brief and returns at once; proxies give up long before slow AI providers do."""
+    import threading
+    import time
+    client, services = env
+    client.post("/api/jobs/ingest")
+    release = threading.Event()
+    write = services.brief._write
+    services.brief._write = lambda day, send: (release.wait(5), write(day, send))[1]
+
+    started = client.post("/api/briefs/generate")
+    assert started.status_code == 202 and started.json()["started"] and started.json()["running"]
+    # Only one run at a time: a second click and the schedule do not start another.
+    again = client.post("/api/briefs/generate").json()
+    assert again["started"] is False and again["running"] is True
+    import pytest
+    from src.services.brief import BriefInProgress
+    with pytest.raises(BriefInProgress):
+        services.brief.generate(send=False)
+
+    release.set()
+    for _ in range(100):
+        status = client.get("/api/briefs/generate/status").json()
+        if not status["running"]:
+            break
+        time.sleep(0.05)
+    assert status["running"] is False and status["error"] is None and status["finished_at"]
+    assert client.get("/api/briefs/latest").json()["date"] == status["date"]
+    assert services.notifier.sent == []  # send=false by default from the API
+
+
 def test_crud_and_validation(env):
     client, _ = env
     sport = client.post("/api/sections", json={"slug": "sport", "name": "Sport", "kind": "sports"}).json()
@@ -732,6 +763,14 @@ def test_gemini_retries_transient_errors(monkeypatch):
     with pytest.raises(SummarizerError):
         GeminiSummarizer(AISettings(), client=client).energy_outlook({})
     assert len(calls) == 1  # quota errors are not retried
+
+    # "High demand" 503s and timeouts go straight to the next provider (Claude Haiku), no retry.
+    for error in (RuntimeError("Error code: 503 - gemini is currently experiencing high demand"),
+                  TimeoutError("Request timed out. This is a client-side timeout.")):
+        client, calls = _fake_gemini(None, fail=error)
+        with pytest.raises(SummarizerError):
+            GeminiSummarizer(AISettings(), client=client).energy_outlook({})
+        assert len(calls) == 1
 
 
 def test_energy_rules_headline_names_the_days_that_stand_out():

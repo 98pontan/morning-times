@@ -23,8 +23,10 @@ from src.settings import AISettings
 log = logging.getLogger(__name__)
 
 # Gemini thinking levels are minimal/low/medium/high; map our effort names onto them.
-# Brief DNS hiccups and "high demand" 503s usually pass within seconds; retry those, not quota or auth errors.
-_TRANSIENT = ("name resolution", "connecterror", "timed out", "timeout", "503", "500", "unavailable", "high demand")
+# Only brief network hiccups (DNS, refused connection) are retried here. "High demand" 503s, other
+# server errors and timeouts are not: the chain moves straight on to the next provider (Claude Haiku),
+# which is faster than waiting for an overloaded Gemini. Quota and auth errors are not retried either.
+_TRANSIENT = ("name resolution", "connecterror", "connection refused", "connection reset")
 RETRY_DELAYS = (2.0, 6.0)
 
 _THINKING = {"minimal": "minimal", "low": "low", "medium": "medium", "high": "high", "xhigh": "high", "max": "high"}

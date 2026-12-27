@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,10 @@ log = logging.getLogger(__name__)
 WINDOW = timedelta(hours=24)
 
 
+class BriefInProgress(RuntimeError):
+    """A brief is already being written (by the schedule or a manual run)."""
+
+
 class BriefService:
     def __init__(self, db: Database, summarizer: Summarizer, notifier: Notifier,
                  settings: Settings, renderer: Renderer, weather: WeatherService | None = None):
@@ -33,12 +38,50 @@ class BriefService:
         self.notifier = notifier
         self.settings = settings
         self.renderer = renderer
+        # One brief at a time: writing it can take minutes when AI providers are slow or fall back.
+        self._lock = threading.Lock()
+        self.status: dict = {"running": False, "started_at": None, "finished_at": None, "date": None, "error": None}
 
     def today(self) -> date:
         return datetime.now(ZoneInfo(self.settings.scheduler.timezone)).date()
 
     def generate(self, day: date | None = None, send: bool = True) -> Brief:
+        """Write the brief now and wait for it (used by the schedule)."""
+        if not self._lock.acquire(blocking=False):
+            raise BriefInProgress("A brief is already being written")
+        try:
+            return self._run(day, send)
+        finally:
+            self._lock.release()
+
+    def start(self, send: bool = False) -> bool:
+        """Write the brief in a background thread. False if one is already being written."""
+        if not self._lock.acquire(blocking=False):
+            return False
+
+        def work():
+            try:
+                self._run(None, send)
+            except Exception:
+                log.exception("Writing the brief in the background failed")
+            finally:
+                self._lock.release()
+
+        threading.Thread(target=work, name="brief", daemon=True).start()
+        return True
+
+    def _run(self, day: date | None, send: bool) -> Brief:
         day = day or self.today()
+        self.status = {"running": True, "started_at": utcnow(), "finished_at": None, "date": day, "error": None}
+        try:
+            brief = self._write(day, send)
+        except Exception as exc:
+            self.status |= {"running": False, "finished_at": utcnow(), "error": str(exc)}
+            raise
+        self.status |= {"running": False, "finished_at": utcnow()}
+        return brief
+
+    def _write(self, day: date, send: bool) -> Brief:
         with self.db.session() as session:
             inputs, articles, names = self._collect(session)
             generator = self.summarizer
