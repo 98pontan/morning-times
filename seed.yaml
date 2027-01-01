@@ -20,7 +20,7 @@ sections:
     sources:
       - {name: SVT Inrikes, url: "https://www.svt.se/nyheter/inrikes/rss.xml"}
       - {name: DN, url: "https://www.dn.se/rss/"}
-      - {name: Aftonbladet, url: "https://www.aftonbladet.se/rss.xml"}
+      - {name: Aftonbladet, url: "https://rss.aftonbladet.se/rss2/small/pages/sections/senastenytt/"}
 
   - slug: vader
     name: Väder

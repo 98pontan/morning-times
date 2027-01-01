@@ -5,6 +5,7 @@ All notable changes to the backend. Versions follow [semantic versioning](https:
 ## [Unreleased]
 
 ### Added
+
 - Report previews (0.2.4): each stock chooses what comes before its quarterly report with
   `settings.report_alert`: `notice` (the short alert, default), `analysis` or `none`. `analysis` is an
   AI-written email `earnings_notice_days` ahead, at `scheduler.report_time` (default 07:00), covering the
@@ -26,11 +27,13 @@ All notable changes to the backend. Versions follow [semantic versioning](https:
   `ArticleOut` has `image_url`.
 
 ### Fixed
+
 - Feed items older than 7 days are skipped; EFN lists months of articles (0.2.4).
 - A price move was alerted again on weekends and holidays (Friday's move on Saturday and Sunday):
   moves are now keyed on the trading day, and US stocks are alerted once per session (0.2.4).
 
 ### Changed
+
 - The alert job rates articles before checking prices, so a move alert shows rated news (0.2.4).
 - The AI now rates every new article, not only those about watched items. Unwatched articles get a
   general news value for their section, used to pick the lead; alerts still come only from watches.
@@ -41,6 +44,7 @@ All notable changes to the backend. Versions follow [semantic versioning](https:
 First versioned release.
 
 ### Added
+
 - Login with Keycloak (OIDC). Visitors can read; changes need a member of the `newspaper` group.
 - Personal watches: each user follows their own stocks, teams, regions, places and warning areas,
   starting from a copy of the defaults. Alerts are emailed to the owner (migration 0004).
@@ -52,6 +56,7 @@ First versioned release.
   Gemini retries short network and "high demand" errors.
 
 ### Changed
+
 - CI tags images with the branch name, the short commit and, for `v*` tags, the version.
   `latest` only follows main.
 - Rule-based outlook headline names the days that stand out; reactor returns are sorted by date.
