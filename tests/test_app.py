@@ -783,3 +783,19 @@ def test_energy_rules_headline_names_the_days_that_stand_out():
                        nuclear_available=7012, level=lvl) for i, lvl in enumerate(levels)]
     headline, _ = rules_outlook("SE3", days, [], None, today)
     assert headline == "Högre elpriser imorgon, lägre söndag–måndag"
+
+
+def test_metrics_endpoint(env):
+    """Prometheus metrics for the Grafana dashboard: counters plus numbers read from the database."""
+    client, services = env
+    client.post("/api/jobs/ingest")
+    services.alerts._market_alerts = lambda: 0
+    client.post("/api/jobs/alerts")
+    services.brief.generate(send=True)
+    text = client.get("/metrics").text
+    assert 'morning_times_emails_sent_total{kind="brief"}' in text
+    assert 'morning_times_emails_sent_total{kind="alert"}' in text
+    assert "morning_times_briefs_total" in text
+    assert 'morning_times_articles_24h{section="ekonomi"}' in text
+    assert "morning_times_important_articles_24h" in text
+    assert "morning_times_last_brief_timestamp_seconds" in text

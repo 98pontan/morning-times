@@ -14,6 +14,7 @@ from itertools import groupby
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from src import metrics
 from src.ai import ArticleInput, Summarizer, SummarizerError
 from src.db.database import Database
 from src.db.models import Alert, Article, Section, User, WatchItem, utcnow
@@ -59,6 +60,7 @@ class AlertService:
         rated, created = self._article_alerts()
         result.rated, result.created = rated, result.created + created
         result.sent = self.send_pending()
+        metrics.ALERTS_CREATED.inc(result.created)
         log.info("Alerts: %d created, %d articles rated, %d sent", result.created, result.rated, result.sent)
         return result
 
@@ -124,6 +126,10 @@ class AlertService:
                 article.importance, article.importance_reason, article.rated_at = (
                     rating.importance, rating.reason, now
                 )
+                if rating.importance >= metrics.IMPORTANT:
+                    # Shown in the Grafana dashboard (Loki) as the list of important stories
+                    log.info("Important article %d/10 [%s]: %s | %s", rating.importance,
+                             article.section.slug if article.section else "-", article.title, article.url)
                 if rating.importance < self.settings.alert_threshold:
                     continue
                 # One alert per user whose watches matched, naming only that user's watches.
@@ -177,8 +183,10 @@ class AlertService:
                 try:
                     self.notifier.send(subject, text, self.renderer.alerts_html(subject, alerts), recipients=recipients)
                 except Exception:
+                    metrics.EMAIL_FAILURES.labels("alert").inc()
                     log.exception("Sending alerts failed; will retry next run")
                     continue
+                metrics.EMAILS_SENT.labels("alert").inc()
                 now = utcnow()
                 for alert in alerts:
                     alert.sent_at = now

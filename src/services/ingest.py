@@ -9,6 +9,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from src import metrics
 from src.db.database import Database
 from src.db.models import Article, Section, Source, utcnow
 from src.sections import get_plugin
@@ -39,6 +40,8 @@ class IngestService:
         result = IngestResult(sources=len(source_ids))
         for source_id in source_ids:
             self.run_source(source_id, result)
+        metrics.ARTICLES_INGESTED.inc(result.new_articles)
+        metrics.INGEST_ERRORS.inc(len(result.errors))
         log.info("Ingest: %d new articles from %d sources (%d errors)",
                  result.new_articles, result.sources, len(result.errors))
         return result

@@ -15,6 +15,9 @@ from src.auth import TokenVerifier
 from src.api.routes import router
 from src.db.database import Database
 from src.notifier import Notifier, build_notifier
+from prometheus_client import make_asgi_app
+
+from src import metrics
 from src.scheduler import JobScheduler
 from src.seed import seed_if_empty
 from src.services.alerts import AlertService
@@ -69,6 +72,7 @@ class Services:
 
 def create_app(settings: Settings, services: Services | None = None) -> FastAPI:
     services = services or Services.build(settings)
+    metrics.watch_database(services.db)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -94,4 +98,5 @@ def create_app(settings: Settings, services: Services | None = None) -> FastAPI:
     )
     app.state.services = services
     app.include_router(router)
+    app.mount("/metrics", make_asgi_app())
     return app

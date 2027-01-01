@@ -10,6 +10,7 @@ import logging
 import threading
 from datetime import date
 
+from src import metrics
 from src.ai.base import ArticleInput, ArticleRating, BriefContent, OutlookText, SectionInput, Summarizer, SummarizerError
 
 log = logging.getLogger(__name__)
@@ -43,9 +44,11 @@ class ChainSummarizer(Summarizer):
             except NotImplementedError:
                 continue
             except Exception as exc:
+                metrics.AI_REQUESTS.labels(s.name, method, "failed").inc()
                 log.warning("%s.%s failed (%s); trying the next provider", s.name, method, exc)
                 errors.append(f"{s.name}: {exc}")
                 continue
+            metrics.AI_REQUESTS.labels(s.name, method, "ok").inc()
             self._used.name = s.name
             return result
         raise SummarizerError("; ".join(errors) or f"no provider implements {method}")
