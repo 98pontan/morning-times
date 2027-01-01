@@ -20,7 +20,7 @@ import logging
 import os
 
 from src.ai.base import (
-    ArticleInput, ArticleRating, BriefContent, BriefHighlight, BriefSection, RatingResult,
+    ArticleInput, ArticleRating, BriefContent, BriefHighlight, BriefSection, RatingResult, ReportPreview,
     SectionInput, Summarizer, SummarizerError,
 )
 from src.ai import openai_compat
@@ -69,7 +69,7 @@ def build_summarizer(settings: AISettings) -> Summarizer:
 
 
 __all__ = [
-    "ArticleInput", "ArticleRating", "BriefContent", "BriefHighlight", "BriefSection", "RatingResult",
+    "ArticleInput", "ArticleRating", "BriefContent", "BriefHighlight", "BriefSection", "RatingResult", "ReportPreview",
     "SectionInput", "Summarizer", "SummarizerError", "ChainSummarizer", "ClaudeSummarizer", "GeminiSummarizer",
     "OpenAICompatibleSummarizer",
     "RuleSummarizer", "build_summarizer",

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from src.ai import BriefContent
+from src.ai import BriefContent, ReportPreview
 from src.sections.weather import local_text
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -55,6 +55,54 @@ class Renderer:
 
     def alerts_html(self, subject: str, alerts: list) -> str:
         return self.env.get_template("alerts.html").render(subject=subject, alerts=alerts)
+
+    def report_html(self, preview: ReportPreview, data: dict, generator: str) -> str:
+        note = "Skrivet utan AI." if generator == "rules" else f"Skrivet med AI ({generator}) utifrån siffrorna nedan."
+        return self.env.get_template("report.html").render(p=preview, data=data, facts=report_facts(data),
+                                                           generator_note=note)
+
+    @staticmethod
+    def report_text(preview: ReportPreview, data: dict) -> str:
+        lines = [f"The Morning Times · Inför rapporten · {data['company']['name']}", "", preview.headline, "",
+                 preview.intro, ""]
+        lines += [f"{label}: {value}" for label, value in report_facts(data)] + [""]
+        for title, text in (("FÖRVÄNTNINGARNA", preview.expectations), ("VAD ANALYTIKERNA TYCKER", preview.analysts),
+                            ("FRAMTIDSUTSIKTER", preview.outlook)):
+            if text:
+                lines += [title, "", text, ""]
+        if preview.watch_points:
+            lines += ["ATT HÅLLA KOLL PÅ", ""] + [f"- {p}" for p in preview.watch_points] + [""]
+        lines.append("Analytikerdata från Yahoo Finance. Information, inte investeringsråd.")
+        return "\n".join(lines)
+
+
+def _num(value, digits: int = 2) -> str:
+    return f"{value:,.{digits}f}".replace(",", " ").replace(".", ",")
+
+
+def report_facts(data: dict) -> list[tuple[str, str]]:
+    """The key numbers shown above the AI text, straight from the data (never from the AI)."""
+    facts = []
+    company = data.get("analysts", {}).get("company", {})
+    currency = company.get("currency", "")
+    if data.get("report_date"):
+        facts.append(("Rapportdag", data["report_date"]))
+    price = data.get("price") or {}
+    if price.get("last") is not None:
+        ytd = price.get("returns_pct", {}).get("ytd")
+        facts.append(("Kurs", f"{_num(price['last'])} {currency}" + (f" ({ytd:+.1f} % i år)".replace(".", ",") if ytd is not None else "")))
+    if company.get("targetMeanPrice") and price.get("last"):
+        upside = (company["targetMeanPrice"] / price["last"] - 1) * 100
+        facts.append(("Riktkurs (snitt)", f"{_num(company['targetMeanPrice'])} {currency} ({upside:+.0f} %)"))
+    recs = data.get("analysts", {}).get("recommendations", {}).get("now")
+    if recs:
+        buy, sell = recs.get("strongBuy", 0) + recs.get("buy", 0), recs.get("sell", 0) + recs.get("strongSell", 0)
+        facts.append(("Köp / behåll / sälj", f"{buy} / {recs.get('hold', 0)} / {sell}"))
+    eps = data.get("analysts", {}).get("eps_estimate_coming_quarter", {})
+    if eps.get("avg") is not None:
+        facts.append(("Väntad vinst/aktie", f"{_num(eps['avg'])} {eps.get('currency', currency)}"
+                      + (f" (i fjol {_num(eps['yearAgoEps'])})" if eps.get("yearAgoEps") is not None else "")))
+    return facts
 
 
 def _temp(value: float | None) -> str:

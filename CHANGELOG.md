@@ -5,6 +5,21 @@ All notable changes to the backend. Versions follow [semantic versioning](https:
 ## [Unreleased]
 
 ### Added
+- Report previews (0.2.4): each stock chooses what comes before its quarterly report with
+  `settings.report_alert`: `notice` (the short alert, default), `analysis` or `none`. `analysis` is an
+  AI-written email `earnings_notice_days` ahead, at `scheduler.report_time` (default 07:00), covering the
+  market's expectations for the quarter, analyst consensus, price targets and rating changes, the outlook
+  and recent news, with the key numbers from Yahoo Finance above the AI text. Without AI the numbers are
+  sent as plain sentences. `POST /api/watch-items/{id}/report-preview` sends one now.
+- New source kind `yahoo`: Yahoo Finance news per watched stock. The URL is a template with `{symbol}`,
+  fetched once per stock in the section; the articles are tagged with that stock even when they do not
+  name it (0.2.4).
+- `pytest --network tests/test_feeds.py` checks that every feed the app ships with (seed.yaml, the SVT
+  regional editions, Yahoo Finance per stock) answers with recent articles. Skipped without `--network` (0.2.4).
+- EFN and Yahoo Finance in the economy section: seed.yaml, and migration 0006 adds them to existing
+  databases (0.2.4).
+- Price-move alerts list the stock's news from the last 36 hours, best rated first (0.2.4).
+- `GET /api/articles` and `GET /api/lead` take `symbol`: only news about that watched stock (0.2.4).
 - Lead story per section (`GET /api/lead`, same filters as `/api/articles`): the biggest story in the
   time window, picked from the AI importance rating plus how many other sources run it, a nudge for
   the reader's watches and for having a picture. Returns the same story from other sources too.
@@ -12,7 +27,15 @@ All notable changes to the backend. Versions follow [semantic versioning](https:
   story the page's larger `og:image` and longer description, read once (migration 0005).
   `ArticleOut` has `image_url`.
 
+### Fixed
+- Aftonbladet's feed moved (the old URL gives 404): migration 0007 switches it to
+  `rss.aftonbladet.se/rss2/small/pages/sections/senastenytt/` (0.2.4).
+- Feed items older than 7 days are skipped; EFN lists months of articles (0.2.4).
+- A price move was alerted again on weekends and holidays (Friday's move on Saturday and Sunday):
+  moves are now keyed on the trading day, and US stocks are alerted once per session (0.2.4).
+
 ### Changed
+- The alert job rates articles before checking prices, so a move alert shows rated news (0.2.4).
 - The AI now rates every new article, not only those about watched items. Unwatched articles get a
   general news value for their section, used to pick the lead; alerts still come only from watches.
   Watched articles are rated first, so alerts are not delayed.

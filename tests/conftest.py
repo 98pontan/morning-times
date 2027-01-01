@@ -135,3 +135,18 @@ def auth_env(tmp_path, monkeypatch):
     app = create_app(settings, services)
     with TestClient(app) as client:
         yield client, services, tokens
+
+
+# ---- tests that use the internet ----------------------------------------------------------
+
+def pytest_addoption(parser):
+    parser.addoption("--network", action="store_true", help="also run tests that fetch real feeds (marker: network)")
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--network"):
+        return
+    skip = pytest.mark.skip(reason="uses the internet; run with --network")
+    for item in items:
+        if "network" in item.keywords:
+            item.add_marker(skip)

@@ -69,6 +69,7 @@ CI then also pushes the images as `0.1.0` and `0.1`. Only main updates `latest`.
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python main.py          # http://localhost:8080/docs for the interactive API
 .venv/bin/pytest                  # tests (no network, no API calls)
+.venv/bin/pytest --network tests/test_feeds.py   # check that every built-in RSS feed still works
 ```
 
 Useful calls:

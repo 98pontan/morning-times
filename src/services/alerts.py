@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from itertools import groupby
 
 from sqlalchemy import select
@@ -28,6 +28,20 @@ log = logging.getLogger(__name__)
 # Only rate recent articles, so the first ingest doesn't flood the inbox with old news.
 RATE_WINDOW = timedelta(days=2)
 RATE_BATCH = 40
+# News shown in a price-move alert: articles about the stock from the last day and a half.
+MOVE_NEWS_WINDOW = timedelta(hours=36)
+MOVE_NEWS_LIMIT = 4
+
+
+def related_articles(session, watch_item_id: int, since: datetime, limit: int) -> list[Article]:
+    """Articles tagged with the watch item (keyword match), most important first, then newest."""
+    return list(session.scalars(
+        select(Article)
+        .where(Article.watch_items.any(WatchItem.id == watch_item_id), Article.published_at >= since)
+        .options(selectinload(Article.source))
+        .order_by(Article.importance.desc().nulls_last(), Article.published_at.desc())
+        .limit(limit)
+    ).all())
 
 
 @dataclass
@@ -56,9 +70,9 @@ class AlertService:
 
     def run(self) -> AlertResult:
         result = AlertResult()
+        # Articles first: a price-move alert lists the stock's news, best rated first.
+        result.rated, result.created = self._article_alerts()
         result.created += self._market_alerts()
-        rated, created = self._article_alerts()
-        result.rated, result.created = rated, result.created + created
         result.sent = self.send_pending()
         metrics.ALERTS_CREATED.inc(result.created)
         log.info("Alerts: %d created, %d articles rated, %d sent", result.created, result.rated, result.sent)
@@ -77,12 +91,25 @@ class AlertService:
                         by_owner.setdefault(item.owner_id, []).append(item)
                 for owner_id, items in by_owner.items():
                     for candidate in get_plugin(section.kind).check_alerts(section, items):
+                        body = candidate.body
+                        if candidate.kind == "stock_move" and candidate.watch_item_id:
+                            body += self._news_for(session, candidate.watch_item_id)
                         created += self._add(session, Alert(
                             dedup_key=self._key(owner_id, candidate.dedup_key), kind=candidate.kind,
-                            subject=candidate.subject, body=candidate.body,
+                            subject=candidate.subject, body=body,
                             watch_item_id=candidate.watch_item_id, user_id=owner_id,
                         ))
         return created
+
+    @staticmethod
+    def _news_for(session, watch_item_id: int) -> str:
+        """The stock's recent news for a price-move alert: the most important first, then the newest."""
+        articles = related_articles(session, watch_item_id, since=utcnow() - MOVE_NEWS_WINDOW, limit=MOVE_NEWS_LIMIT)
+        if not articles:
+            return "\n\nNo news about the stock in the last day."
+        lines = [f"- {a.title} ({a.source.name if a.source else 'okänd källa'}"
+                 f"{f', {a.importance}/10' if a.importance else ''}) {a.url}" for a in articles]
+        return "\n\nRelated news:\n" + "\n".join(lines)
 
     def _article_alerts(self) -> tuple[int, int]:
         cutoff = utcnow() - RATE_WINDOW

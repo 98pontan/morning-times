@@ -11,7 +11,7 @@ import threading
 from datetime import date
 
 from src import metrics
-from src.ai.base import ArticleInput, ArticleRating, BriefContent, OutlookText, SectionInput, Summarizer, SummarizerError
+from src.ai.base import ArticleInput, ArticleRating, BriefContent, OutlookText, ReportPreview, SectionInput, Summarizer, SummarizerError
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +34,9 @@ class ChainSummarizer(Summarizer):
 
     def energy_outlook(self, data: dict) -> OutlookText:
         return self._first("energy_outlook", data)
+
+    def report_preview(self, data: dict) -> ReportPreview:
+        return self._first("report_preview", data)
 
     def _first(self, method: str, *args):
         self._used.name = None

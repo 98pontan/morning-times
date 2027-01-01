@@ -35,6 +35,8 @@ class SchedulerSettings(BaseModel):
     alerts_interval_minutes: int = 30
     # Local time (HH:MM) when the morning brief is generated and emailed.
     brief_time: str = "06:30"
+    # Local time (HH:MM) when due report previews (stocks with report_alert: analysis) are emailed.
+    report_time: str = "07:00"
 
 
 class EmailSettings(BaseModel):

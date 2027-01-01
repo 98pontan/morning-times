@@ -26,6 +26,7 @@ from src.services.energy import EnergyService
 from src.services.ingest import IngestService
 from src.services.market import MarketService
 from src.services.render import Renderer
+from src.services.reports import ReportService
 from src.services.weather import WeatherService
 from src.settings import Settings
 
@@ -44,6 +45,7 @@ class Services:
     market: MarketService
     weather: WeatherService
     energy: EnergyService
+    reports: ReportService
     verifier: TokenVerifier | None = None
     scheduler: JobScheduler | None = None
 
@@ -51,7 +53,7 @@ class Services:
     def build(cls, settings: Settings, summarizer: Summarizer | None = None,
               notifier: Notifier | None = None, market: MarketService | None = None,
               weather: WeatherService | None = None, energy: EnergyService | None = None,
-              verifier: TokenVerifier | None = None) -> "Services":
+              reports: ReportService | None = None, verifier: TokenVerifier | None = None) -> "Services":
         db = Database(settings.database.url)
         summarizer = summarizer or build_summarizer(settings.ai)
         notifier = notifier or build_notifier(settings.email)
@@ -66,6 +68,8 @@ class Services:
             market=market or MarketService(),
             weather=weather,
             energy=energy or EnergyService(weather=weather, summarizer=summarizer),
+            reports=reports or ReportService(db, summarizer, notifier, settings, renderer,
+                                             default_alerts=not settings.auth.enabled),
             verifier=verifier or (TokenVerifier(settings.auth) if settings.auth.enabled else None),
         )
 
@@ -81,7 +85,7 @@ def create_app(settings: Settings, services: Services | None = None) -> FastAPI:
         seed_if_empty(services.db, settings.seed_file)
         if settings.scheduler.enabled:
             services.scheduler = JobScheduler(
-                settings.scheduler, services.ingest, services.alerts, services.brief
+                settings.scheduler, services.ingest, services.alerts, services.brief, services.reports
             )
             services.scheduler.start()
         log.info("Morning Times %s started (summarizer: %s, login: %s)", __version__, services.summarizer.name,

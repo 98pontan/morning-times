@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="sv">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ p.headline }}</title></head>
+<body style="margin:0;padding:24px 12px;background:#f4f1ea;font-family:Georgia,'Times New Roman',serif;color:#1d1d1b;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:8px;">
+    <tr><td style="padding:28px 28px 12px 28px;border-bottom:3px solid #1d1d1b;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#6b6b66;">The Morning Times · Inför rapporten · {{ data.company.name }}</div>
+      <h1 style="margin:8px 0 12px 0;font-size:26px;line-height:1.2;">{{ p.headline }}</h1>
+      <p style="margin:0 0 12px 0;font-size:16px;line-height:1.6;">{{ p.intro }}</p>
+      {% if facts %}
+      <table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 12px 0;font-size:14px;">
+        {% for label, value in facts %}
+        <tr><td style="padding:2px 16px 2px 0;color:#6b6b66;">{{ label }}</td><td style="padding:2px 0;"><strong>{{ value }}</strong></td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </td></tr>
+    {% for title, text in [("Förväntningarna", p.expectations), ("Vad analytikerna tycker", p.analysts), ("Framtidsutsikter", p.outlook)] if text %}
+    <tr><td style="padding:20px 28px 4px 28px;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b4441b;">{{ title }}</div>
+      {% for paragraph in text.split("\n\n") if paragraph.strip() %}
+      <p style="margin:6px 0 10px 0;font-size:16px;line-height:1.6;">{{ paragraph }}</p>
+      {% endfor %}
+    </td></tr>
+    {% endfor %}
+    {% if p.watch_points %}
+    <tr><td style="padding:20px 28px 4px 28px;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b4441b;">Att hålla koll på</div>
+      <ul style="margin:8px 0 12px 0;padding-left:20px;font-size:15px;line-height:1.5;">
+        {% for point in p.watch_points %}<li style="margin-bottom:6px;">{{ point }}</li>{% endfor %}
+      </ul>
+    </td></tr>
+    {% endif %}
+    {% if data.news %}
+    <tr><td style="padding:20px 28px 4px 28px;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#b4441b;">Senaste nyheterna</div>
+      <ul style="margin:8px 0 12px 0;padding-left:20px;font-size:14px;line-height:1.5;">
+        {% for n in data.news[:6] %}<li style="margin-bottom:6px;">{{ n.title }} <span style="color:#6b6b66;">· {{ n.source }}, {{ n.published }}</span></li>{% endfor %}
+      </ul>
+    </td></tr>
+    {% endif %}
+    <tr><td style="padding:16px 28px 28px 28px;font-size:12px;color:#6b6b66;border-top:1px solid #e5e1d8;">
+      {{ generator_note }} Analytikerdata från Yahoo Finance. Information, inte investeringsråd.
+      Stäng av rapportbrev per aktie under Inställningar.
+    </td></tr>
+  </table>
+</body>
+</html>

@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -441,6 +441,17 @@ def update_watch_item(item_id: int, body: s.WatchItemPatch, session: Session = D
     return item
 
 
+@api.post("/watch-items/{item_id}/report-preview", status_code=202)
+def send_report_preview(item_id: int, session: Session = Depends(get_session), svc=Depends(services),
+                        v: Viewer = Depends(editor)):
+    """Write and email a report preview for a stock now (to the stock's owner), in the background."""
+    item = _owned_item(session, item_id, v)
+    if item.type != "stock" or not item.symbol:
+        raise HTTPException(422, "Report previews are only for stocks with a ticker")
+    svc.reports.start(item.id)
+    return {"started": True}
+
+
 @api.delete("/watch-items/{item_id}", status_code=204)
 def delete_watch_item(item_id: int, session: Session = Depends(get_session), v: Viewer = Depends(editor)):
     session.delete(_owned_item(session, item_id, v))
@@ -449,7 +460,8 @@ def delete_watch_item(item_id: int, session: Session = Depends(get_session), v: 
 
 # ---- articles ---------------------------------------------------------------------------
 
-def _articles_query(v: Viewer, section: str | None, source_id: int | None, watched_only: bool, hours: int):
+def _articles_query(v: Viewer, section: str | None, source_id: int | None, watched_only: bool, hours: int,
+                    symbol: str | None = None):
     query = (
         select(Article).join(Section).outerjoin(Source, Article.source_id == Source.id)
         # Articles from a disabled source (e.g. an un-picked region) are hidden.
@@ -464,6 +476,9 @@ def _articles_query(v: Viewer, section: str | None, source_id: int | None, watch
         query = query.where(Article.source_id == source_id)
     if watched_only:
         query = query.where(Article.watch_items.any(_owner_filter(v)))
+    if symbol:
+        # News about one stock: articles tagged with the viewer's watch for that ticker.
+        query = query.where(Article.watch_items.any(and_(WatchItem.symbol == symbol, _owner_filter(v))))
     return query
 
 
@@ -485,12 +500,13 @@ def list_articles(
     section: str | None = Query(None, description="Section slug"),
     source_id: int | None = Query(None, description="Only articles from this source (e.g. one region)"),
     watched_only: bool = False,
+    symbol: str | None = Query(None, max_length=64, description="Only news about this watched stock (Yahoo ticker)"),
     hours: int = Query(24, ge=1, le=24 * 30),
     limit: int = Query(50, ge=1, le=500),
     session: Session = Depends(get_session),
     v: Viewer = Depends(viewer),
 ):
-    query = _articles_query(v, section, source_id, watched_only, hours).limit(limit)
+    query = _articles_query(v, section, source_id, watched_only, hours, symbol).limit(limit)
     return [_article_out(a, v) for a in session.scalars(query).all()]
 
 
@@ -503,6 +519,7 @@ def lead_story(
     section: str = Query(..., description="Section slug"),
     source_id: int | None = Query(None),
     watched_only: bool = False,
+    symbol: str | None = Query(None, max_length=64, description="Only news about this watched stock (Yahoo ticker)"),
     hours: int = Query(24, ge=1, le=24 * 30),
     session: Session = Depends(get_session),
     v: Viewer = Depends(viewer),
@@ -512,7 +529,7 @@ def lead_story(
     null when the section has no articles in the window.
     """
     candidates = session.scalars(
-        _articles_query(v, section, source_id, watched_only, hours).limit(LEAD_CANDIDATES)).all()
+        _articles_query(v, section, source_id, watched_only, hours, symbol).limit(LEAD_CANDIDATES)).all()
     if not candidates:
         return None
     pool = session.scalars(_articles_query(v, None, None, False, hours).limit(LEAD_POOL)).all()

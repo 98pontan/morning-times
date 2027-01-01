@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 IMPORTANT = 8  # importance (1-10) that counts as an important story
 
-EMAILS_SENT = Counter("morning_times_emails_sent", "Emails sent", ["kind"])  # kind: brief, alert
+EMAILS_SENT = Counter("morning_times_emails_sent", "Emails sent", ["kind"])  # kind: brief, alert, report
 EMAIL_FAILURES = Counter("morning_times_email_failures", "Emails that could not be sent", ["kind"])
 BRIEFS = Counter("morning_times_briefs", "Briefs written, by who wrote them", ["generator"])
 AI_REQUESTS = Counter("morning_times_ai_requests", "AI requests", ["provider", "method", "result"])

@@ -10,6 +10,19 @@ from functools import lru_cache
 from src.db.models import Article, Section, WatchItem
 
 
+REPORT_MODES = ("none", "notice", "analysis")
+
+
+def report_mode(item: WatchItem) -> str:
+    """What a stock sends before its quarterly report (settings.report_alert):
+    none = nothing, notice = a short alert (default), analysis = the AI-written preview email.
+    settings.report_preview = true (0.2.4) still means analysis."""
+    mode = (item.settings or {}).get("report_alert")
+    if mode in REPORT_MODES:
+        return mode
+    return "analysis" if (item.settings or {}).get("report_preview") else "notice"
+
+
 @dataclass
 class AlertCandidate:
     dedup_key: str

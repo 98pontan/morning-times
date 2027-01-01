@@ -20,7 +20,7 @@ sections:
     sources:
       - {name: SVT Inrikes, url: "https://www.svt.se/nyheter/inrikes/rss.xml"}
       - {name: DN, url: "https://www.dn.se/rss/"}
-      - {name: Aftonbladet, url: "https://www.aftonbladet.se/rss.xml"}
+      - {name: Aftonbladet, url: "https://rss.aftonbladet.se/rss2/small/pages/sections/senastenytt/"}
 
   - slug: vader
     name: Väder
@@ -57,6 +57,9 @@ sections:
       - {name: DN Ekonomi, url: "https://www.dn.se/rss/ekonomi/"}
       - {name: Dagens industri, url: "https://www.di.se/rss"}
       - {name: BBC Business, url: "https://feeds.bbci.co.uk/news/business/rss.xml"}
+      - {name: EFN, url: "https://efn.se/rss"}
+      # News per watched stock: {symbol} is filled in for each stock (Yahoo tickers, e.g. VOLV-B.ST)
+      - {name: Yahoo Finance, kind: yahoo, url: "https://feeds.finance.yahoo.com/rss/2.0/headline?s={symbol}&region=US&lang=en-US"}
     watch:
       - {type: stock, name: Volvo, symbol: VOLV-B.ST, keywords: [Volvo Group, AB Volvo]}
       - {type: stock, name: Ericsson, symbol: ERIC-B.ST}
