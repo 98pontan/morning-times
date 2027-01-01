@@ -6,7 +6,7 @@ import logging
 from datetime import date, datetime, timezone
 
 from src.db.models import Section, WatchItem
-from src.sections.base import AlertCandidate, SectionPlugin
+from src.sections.base import REPORT_MODES, AlertCandidate, SectionPlugin, report_mode
 from src.sections.market import MarketData, YFinanceMarketData
 from src.sections.weather import (
     DEFAULT_ALERT_LEVELS, LEVELS, WARNING_AREAS_BY_ID, SmhiWeatherData, Warning, WeatherData, local_text,
@@ -39,7 +39,9 @@ class EconomySection(SectionPlugin):
     """Watches stocks: price moves above a threshold and upcoming quarterly reports.
 
     Section settings: move_threshold_pct (default 5), earnings_notice_days (default 1).
-    A stock's own settings.move_threshold_pct overrides the section default.
+    A stock's own settings.move_threshold_pct overrides the section default; settings.report_alert picks
+    what comes before a report: none, notice (default) or analysis, an AI-written preview email
+    (src/services/reports.py) instead of the short notice.
     """
 
     kind = "economy"
@@ -76,10 +78,14 @@ class EconomySection(SectionPlugin):
         if not quote or abs(quote.change_pct) < threshold:
             return []
         direction = "up" if quote.change_pct > 0 else "down"
+        # Keyed on the trading day, not today: on a weekend Friday's move is not alerted again, and a US
+        # stock checked in the Swedish morning is alerted once for the previous evening's session.
+        day = quote.as_of or today
+        when = "today" if day == today else f"on {day.isoformat()}"
         return [AlertCandidate(
-            dedup_key=f"move:{item.symbol}:{today.isoformat()}:{direction}",
+            dedup_key=f"move:{item.symbol}:{day.isoformat()}:{direction}",
             kind="stock_move",
-            subject=f"{item.name} {quote.change_pct:+.1f}% today",
+            subject=f"{item.name} {quote.change_pct:+.1f}% {when}",
             body=(
                 f"{item.name} ({item.symbol}) is {direction} {abs(quote.change_pct):.1f}% "
                 f"({quote.previous_close:.2f} -> {quote.price:.2f} {quote.currency}).\n"
@@ -89,6 +95,8 @@ class EconomySection(SectionPlugin):
         )]
 
     def _earnings_alert(self, item: WatchItem, today: date, notice_days: int) -> list[AlertCandidate]:
+        if report_mode(item) != "notice":
+            return []  # nothing, or the preview email (src/services/reports.py) instead of the short notice
         report_date = self.market.next_earnings_date(item.symbol)
         if not report_date or not 0 <= (report_date - today).days <= notice_days:
             return []
@@ -197,4 +205,4 @@ def get_plugin(kind: str) -> SectionPlugin:
         raise ValueError(f"Unknown section kind '{kind}'. Available: {sorted(PLUGINS)}") from None
 
 
-__all__ = ["AlertCandidate", "SectionPlugin", "PLUGINS", "get_plugin", "EconomySection", "WeatherSection", "EnergySection"]
+__all__ = ["REPORT_MODES", "report_mode", "AlertCandidate", "SectionPlugin", "PLUGINS", "get_plugin", "EconomySection", "WeatherSection", "EnergySection"]

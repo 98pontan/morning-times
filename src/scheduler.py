@@ -1,4 +1,4 @@
-"""Background jobs: fetch articles, check alerts, send the morning brief."""
+"""Background jobs: fetch articles, check alerts, send the morning brief and report previews."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 
 
 class JobScheduler:
-    def __init__(self, settings: SchedulerSettings, ingest, alerts, brief):
+    def __init__(self, settings: SchedulerSettings, ingest, alerts, brief, reports=None):
         self.settings = settings
         tz = ZoneInfo(settings.timezone)
         self.scheduler = BackgroundScheduler(timezone=tz, job_defaults={"coalesce": True, "max_instances": 1})
@@ -26,6 +26,10 @@ class JobScheduler:
                                minutes=settings.alerts_interval_minutes)
         self.scheduler.add_job(brief.generate, "cron", id="brief", hour=hour, minute=minute,
                                misfire_grace_time=3600)
+        if reports is not None:
+            hour, minute = (int(x) for x in settings.report_time.split(":"))
+            self.scheduler.add_job(reports.run, "cron", id="reports", hour=hour, minute=minute,
+                                   misfire_grace_time=3 * 3600)
 
     def start(self) -> None:
         self.scheduler.start()

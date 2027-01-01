@@ -10,7 +10,7 @@ from datetime import date
 from pydantic import BaseModel
 
 from src.ai.base import (
-    BRIEF_SYSTEM, ENERGY_SYSTEM, RATING_SYSTEM, ArticleInput, ArticleRating, BriefContent, OutlookText, RatingResult, SectionInput,
+    BRIEF_SYSTEM, ENERGY_SYSTEM, RATING_SYSTEM, REPORT_SYSTEM, ArticleInput, ArticleRating, BriefContent, OutlookText, RatingResult, ReportPreview, SectionInput,
     Summarizer, SummarizerError, clean_brief, clean_ratings,
 )
 from src.settings import AISettings
@@ -67,6 +67,15 @@ class ClaudeSummarizer(Summarizer):
             user=f"<data>\n{payload}\n</data>",
             output_format=OutlookText,
             effort="low",
+        )
+
+    def report_preview(self, data: dict) -> ReportPreview:
+        payload = json.dumps(data, ensure_ascii=False, indent=1, default=str)
+        return self._parse(
+            system=REPORT_SYSTEM.format(language=self.settings.language),
+            user=f"<data>\n{payload}\n</data>",
+            output_format=ReportPreview,
+            effort=self.settings.brief_effort,
         )
 
     def _parse(self, system: str, user: str, output_format: type[BaseModel], effort: str):

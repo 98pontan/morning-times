@@ -17,6 +17,7 @@ scheduler:
   ingest_interval_minutes: 15
   alerts_interval_minutes: 30
   brief_time: "06:30"
+  report_time: "07:00"   # report previews for stocks that have them turned on
 
 email:
   enabled: true

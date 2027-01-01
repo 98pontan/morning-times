@@ -16,7 +16,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from src.ai.base import (
-    BRIEF_SYSTEM, ENERGY_SYSTEM, RATING_SYSTEM, ArticleInput, ArticleRating, BriefContent, OutlookText, RatingResult,
+    BRIEF_SYSTEM, ENERGY_SYSTEM, RATING_SYSTEM, REPORT_SYSTEM, ArticleInput, ArticleRating, BriefContent, OutlookText, RatingResult, ReportPreview,
     SectionInput, Summarizer, SummarizerError, clean_brief, clean_ratings,
 )
 from src.settings import AISettings
@@ -67,6 +67,11 @@ class OpenAICompatibleSummarizer(Summarizer):
         payload = json.dumps(data, ensure_ascii=False, indent=1)
         return self._generate(ENERGY_SYSTEM.format(language=self.settings.language),
                               f"<data>\n{payload}\n</data>", OutlookText)
+
+    def report_preview(self, data: dict) -> ReportPreview:
+        payload = json.dumps(data, ensure_ascii=False, indent=1, default=str)
+        return self._generate(REPORT_SYSTEM.format(language=self.settings.language),
+                              f"<data>\n{payload}\n</data>", ReportPreview)
 
     def _generate(self, system: str, user: str, output: type[BaseModel]):
         schema = json.dumps(output.model_json_schema(), ensure_ascii=False)

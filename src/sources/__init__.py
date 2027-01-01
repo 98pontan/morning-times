@@ -88,7 +88,17 @@ def clean_text(value: str) -> str:
     return " ".join(html.unescape(_TAGS.sub(" ", value)).split())
 
 
-FETCHERS: dict[str, Fetcher] = {f.kind: f for f in [RssFetcher()]}
+class YahooFinanceFetcher(RssFetcher):
+    """Yahoo Finance news per stock. The source URL is a template with {symbol}; ingest fetches it once
+    per watched stock in the section and tags the articles with that stock (they often do not name it)."""
+
+    kind = "yahoo"
+    per_symbol = True
+
+
+YAHOO_FINANCE_URL = "https://feeds.finance.yahoo.com/rss/2.0/headline?s={symbol}&region=US&lang=en-US"
+
+FETCHERS: dict[str, Fetcher] = {f.kind: f for f in [RssFetcher(), YahooFinanceFetcher()]}
 
 
 def get_fetcher(kind: str) -> Fetcher:
